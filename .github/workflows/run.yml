@@ -47,4 +47,5 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MAX_JOBS: "4"
+          PYTHONUNBUFFERED: "1"
         run: python3 render.py --queue

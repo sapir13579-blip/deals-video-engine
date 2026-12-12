@@ -28,7 +28,8 @@ def http(url, data=None, headers=None, method=None, timeout=120):
             return r.read()
     except urllib.error.HTTPError as e:
         e.body = e.read().decode("utf-8", "ignore")
-        raise RuntimeError(f"HTTP {e.code}: {e.body[:400]}") from e
+        daily = " (daily limit: per day)" if "PerDay" in e.body or "per day" in e.body else ""
+        raise RuntimeError(f"HTTP {e.code}{daily}: {e.body[:300]}") from e
 
 
 def tts(text, out_wav, pause=False):

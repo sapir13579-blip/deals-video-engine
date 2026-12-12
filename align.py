@@ -27,8 +27,14 @@ def words(wav, prompt):
     """[(word, start, end)] from faster-whisper (cloud) or mlx_whisper (Mac)."""
     try:
         from faster_whisper import WhisperModel
+        import numpy as np, wave
+        ff = shutil.which("ffmpeg") or os.path.expanduser("~/.local/bin/ffmpeg")
+        w16 = wav + ".16k.wav"  # hand the model raw samples (avoids PyAV version clashes)
+        subprocess.run([ff, "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", w16], check=True)
+        with wave.open(w16) as f:
+            audio = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(np.float32) / 32768.0
         m = WhisperModel(MODEL, device="cpu", compute_type="int8")
-        segs, _ = m.transcribe(wav, language="he", word_timestamps=True, beam_size=5, vad_filter=False)
+        segs, _ = m.transcribe(audio, language="he", word_timestamps=True, beam_size=5, vad_filter=False)
         return [(w.word, w.start, w.end) for s in segs for w in s.words]
     except ImportError:
         exe = shutil.which("mlx_whisper") or os.path.expanduser("~/.local/bin/mlx_whisper")
