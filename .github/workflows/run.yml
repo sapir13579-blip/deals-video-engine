@@ -1,0 +1,38 @@
+name: deals robot
+# Every hour: render the waiting videos (Hebrew voice + photos + captions), then publish what is due.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: deals-robot
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is there work?
+        id: check
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          RENDER_KEY: ${{ secrets.RENDER_KEY }}
+        run: |
+          curl -fsS -X POST "$APP_URL/api/robot/publish" -H "x-render-key: $RENDER_KEY" -A deals-robot; echo
+          n=$(curl -fsS "$APP_URL/api/robot/peek" -H "x-render-key: $RENDER_KEY" -A deals-robot | python3 -c "import sys,json;print(json.load(sys.stdin).get('waiting',0))")
+          echo "waiting=$n" >> "$GITHUB_OUTPUT"
+      - name: Install ffmpeg
+        if: steps.check.outputs.waiting != '0'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Render videos
+        if: steps.check.outputs.waiting != '0'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          RENDER_KEY: ${{ secrets.RENDER_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAX_JOBS: "4"
+        run: python3 render.py --queue
