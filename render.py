@@ -32,7 +32,17 @@ def http(url, data=None, headers=None, method=None, timeout=120):
         raise RuntimeError(f"HTTP {e.code}{daily}: {e.body[:300]}") from e
 
 
+def tts_mac(text, out_wav):
+    """Preview voice on a Mac (built-in Hebrew voice Carmit). Not used in the cloud."""
+    aiff = out_wav + ".aiff"
+    spoken = " [[slnc 700]] ".join(x.strip() for x in text.split("\n\n") if x.strip())
+    subprocess.run(["say", "-v", os.environ.get("MAC_VOICE", "Carmit"), "-r", "185", "-o", aiff, spoken], check=True)
+    subprocess.run([FFMPEG, "-loglevel", "error", "-y", "-i", aiff, "-ac", "1", "-ar", "24000", out_wav], check=True)
+
+
 def tts(text, out_wav, pause=False):
+    if os.environ.get("TTS_ENGINE") == "mac":
+        return tts_mac(text, out_wav)
     """Hebrew speech -> 24kHz mono wav. Retries on short rate limits; a daily limit fails at once."""
     lead = "קראי בעברית, בטון חם וטבעי ובקצב של סרטון קצר, בדיוק את הטקסט הבא ולא שום דבר אחר"
     if pause:
@@ -98,7 +108,7 @@ def esc(t):
 
 
 def build_ass(segs, total, job, path):
-    label = job.get("label") or "פרסומת · קישורי שותפים · AI להמחשה"
+    label = job.get("label") or "פרסומת · קישורי שותפים · נוצר בבינה מלאכותית"
     price = job.get("price")
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -108,7 +118,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Rubik,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,2,2,70,70,560,177
+Style: Cap,Rubik,70,&H00FFFFFF,&H00FFFFFF,&H50000000,&H50000000,-1,0,0,0,100,100,0,0,3,16,0,2,80,80,470,177
 Style: Hook,Rubik,92,&H00FFFFFF,&H00FFFFFF,&H00301E6E,&H00301E6E,-1,0,0,0,100,100,0,0,3,26,0,8,60,60,250,177
 Style: Label,Rubik,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,3,10,0,8,40,40,70,177
 Style: Price,Rubik,70,&H006E1F30,&H006E1F30,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,22,0,2,60,60,330,177
