@@ -21,7 +21,8 @@ GAP = 0.25  # seconds of silence between sentences
 
 
 def http(url, data=None, headers=None, method=None, timeout=120):
-    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    headers = {"user-agent": "deals-robot/1.0", **(headers or {})}
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
