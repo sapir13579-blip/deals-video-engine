@@ -154,15 +154,20 @@ def render(job, out):
     #    when its sentence actually starts, never before.
     parts = [(job["hook"], "hook")] + [(l, "line") for l in job.get("lines", []) if l.strip()] + [(job["cta"], "cta")]
     raw = os.path.join(tmp, "raw.wav")
-    tts("\n\n".join(t for t, _ in parts), raw, pause=True)
-    spans = speech_spans(raw, len(parts))
+    from align import align
+    for attempt in range(2):  # the voice sometimes drops words: listen, and if so record once more
+        tts("\n\n".join(t for t, _ in parts), raw, pause=True)
+        try:
+            spans, heard = align(raw, [t for t, _ in parts])
+            break
+        except ValueError:
+            if attempt == 1:
+                raise
     voice = os.path.join(tmp, "voice.wav")
     shutil.copy(raw, voice)
-    segs = []
-    for i, ((a, b), (text, kind)) in enumerate(zip(spans, parts)):
-        nxt = spans[i + 1][0] if i + 1 < len(spans) else b + 0.6
-        segs.append((a, max(b, nxt - 0.05), text, kind))
-    total = spans[-1][1] + 0.6
+    # +0.08s: a caption may come a hair late, never before the word
+    segs = [(a + 0.08, b, text, kind) for (a, b), (text, kind) in zip(spans, parts)]
+    total = spans[-1][1] + 0.5
     # 3) pictures: each photo gets an equal share, slow zoom, blurred fill behind
     imgs = fetch_images(job.get("images", []), tmp)
     per = total / len(imgs)
